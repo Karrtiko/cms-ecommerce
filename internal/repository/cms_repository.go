@@ -45,7 +45,9 @@ type CMSRepository interface {
 	GetNavbar(ctx context.Context) (*NavbarConfig, error)
 	SaveNavbar(ctx context.Context, configJSON string) error
 	GetPageBySlug(ctx context.Context, slug string) (*Page, error)
+	ListPages(ctx context.Context) ([]Page, error)
 	UpsertPage(ctx context.Context, p *Page) error
+	DeletePage(ctx context.Context, slug string) error
 	ListGlobalSettings(ctx context.Context) ([]GlobalSetting, error)
 	UpsertGlobalSetting(ctx context.Context, key, valueJSON string) error
 }
@@ -130,6 +132,17 @@ func (r *LaravelCMSRepository) GetPageBySlug(ctx context.Context, slug string) (
 		return nil, err
 	}
 	return &p, nil
+}
+
+func (r *LaravelCMSRepository) ListPages(ctx context.Context) ([]Page, error) {
+	return db.Select[Page](ctx,
+		`SELECT id, title, slug, sections_json, is_published FROM pages ORDER BY id ASC`,
+	)
+}
+
+func (r *LaravelCMSRepository) DeletePage(ctx context.Context, slug string) error {
+	_, err := db.Exec(ctx, `DELETE FROM pages WHERE slug = ?`, slug)
+	return err
 }
 
 func (r *LaravelCMSRepository) UpsertPage(ctx context.Context, p *Page) error {

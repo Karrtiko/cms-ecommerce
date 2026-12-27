@@ -58,6 +58,25 @@ func (h *CMSHandler) UpdateStorefrontConfig(req *web.Request) *web.Response {
 	return response.OK("Storefront config updated", nil)
 }
 
+func (h *CMSHandler) ListPages(req *web.Request) *web.Response {
+	pages, err := h.repo.ListPages(req.Context())
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to list pages", err.Error())
+	}
+	return response.OK("Pages loaded", pages)
+}
+
+func (h *CMSHandler) DeletePage(req *web.Request) *web.Response {
+	slug := req.PathValue("slug")
+	if slug == "home" || isReservedSlug(slug) {
+		return response.Error(http.StatusUnprocessableEntity, "This page cannot be deleted", nil)
+	}
+	if err := h.repo.DeletePage(req.Context(), slug); err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to delete page", err.Error())
+	}
+	return response.OK("Page deleted", nil)
+}
+
 func (h *CMSHandler) GetPage(req *web.Request) *web.Response {
 	slug := req.PathValue("slug")
 	page, err := h.repo.GetPageBySlug(req.Context(), slug)

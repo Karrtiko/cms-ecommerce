@@ -30,3 +30,23 @@ export interface StoreTheme {
   text_color: string;
   font_pair: string;
 }
+
+export interface NavbarLink {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export type BrandDisplayMode = 'text' | 'icon' | 'both' | 'image' | 'image_text';
+
+export interface NavbarData {
+  showAnnouncement: boolean;
+  announcementText: string;
+  announcementBgColor?: string;
+  bgColor?: string;
+  textColor?: string;
+  brandDisplay?: BrandDisplayMode;
+  brandIcon?: string;
+  brandLogoUrl?: string;
+  links: NavbarLink[];
+}

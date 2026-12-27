@@ -59,8 +59,10 @@ func API(route *routing.Router, cfg *config.Config) {
 	// CMS Studio & Storefront Config
 	route.Get("/v1/storefront/config", cmsHandler.GetStorefrontConfig)
 	route.Put("/v1/storefront/config", middleware.RequireAdmin(authSvc, cmsHandler.UpdateStorefrontConfig))
+	route.Get("/v1/pages", cmsHandler.ListPages)
 	route.Get("/v1/pages/{slug}", cmsHandler.GetPage)
 	route.Put("/v1/pages/{slug}", middleware.RequireAdmin(authSvc, cmsHandler.SavePage))
+	route.Delete("/v1/pages/{slug}", middleware.RequireAdmin(authSvc, cmsHandler.DeletePage))
 	route.Get("/v1/public/globals", cmsHandler.GetPublicGlobals)
 	route.Put("/v1/admin/globals/{key}", middleware.RequireAdmin(authSvc, cmsHandler.UpdateGlobalSetting))
 }

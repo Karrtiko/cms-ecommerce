@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { NavbarBrand } from '../components/cms/NavbarBrand';
 import { renderCmsSection } from '../components/cms/ComponentRegistry';
-import type { PageSection, StoreTheme } from '../components/cms/types';
+import type { NavbarData, PageSection, StoreTheme } from '../components/cms/types';
 
 interface User {
   id: number;
@@ -22,6 +23,14 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
   const [notFound, setNotFound] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [storeName, setStoreName] = useState('Brand Store');
+  const [navbar, setNavbar] = useState<NavbarData>({
+    showAnnouncement: false,
+    announcementText: '',
+    links: [
+      { id: '1', label: 'Beranda', href: '/' },
+      { id: '2', label: 'Katalog', href: '/katalog' },
+    ],
+  });
 
   useEffect(() => {
     fetch('/api/v1/public/globals')
@@ -50,6 +59,13 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
       .then((res) => {
         if (res?.data?.theme) {
           setTheme(res.data.theme);
+        }
+        const navRaw = res?.data?.navbar?.config_json;
+        if (navRaw && navRaw !== '{}') {
+          const parsedNav = JSON.parse(navRaw);
+          if (parsedNav && Array.isArray(parsedNav.links)) {
+            setNavbar(parsedNav);
+          }
         }
       })
       .catch(() => {});
@@ -88,17 +104,40 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
       className="min-h-screen transition-colors"
       style={{ backgroundColor: theme.bg_color, color: theme.text_color }}
     >
+      {navbar.showAnnouncement && navbar.announcementText && (
+        <div
+          className="px-4 py-2 text-center text-xs font-medium text-white"
+          style={{ backgroundColor: navbar.announcementBgColor || theme.accent_color }}
+        >
+          {navbar.announcementText}
+        </div>
+      )}
       <header
         className="sticky top-0 z-20 border-b border-black/10 px-6 py-4 backdrop-blur"
-        style={{ backgroundColor: theme.surface_color }}
+        style={{
+          backgroundColor: navbar.bgColor || theme.surface_color,
+          color: navbar.textColor || theme.text_color,
+        }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <a href="/" className="text-xl font-bold tracking-tight" style={{ color: theme.primary_color }}>
-            {storeName}
+          <a
+            href="/"
+            className="text-xl"
+            style={{ color: navbar.textColor || theme.primary_color }}
+          >
+            <NavbarBrand
+              storeName={storeName}
+              display={navbar.brandDisplay}
+              iconKey={navbar.brandIcon}
+              logoUrl={navbar.brandLogoUrl}
+            />
           </a>
           <nav className="flex items-center gap-4 text-sm font-medium">
-            <a href="/" className="hover:opacity-75">Beranda</a>
-            <a href="/katalog" className="hover:opacity-75">Katalog</a>
+            {navbar.links.map((l) => (
+              <a key={l.id} href={l.href} className="hover:opacity-75">
+                {l.label}
+              </a>
+            ))}
             {user ? (
               <>
                 <a
