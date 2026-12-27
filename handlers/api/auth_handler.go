@@ -1,0 +1,105 @@
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"go.laravel.com/web"
+
+	"app/internal/response"
+	"app/internal/service"
+)
+
+type AuthHandler struct {
+	auth *service.AuthService
+}
+
+func NewAuthHandler(auth *service.AuthService) *AuthHandler {
+	return &AuthHandler{auth: auth}
+}
+
+type registerRequest struct {
+	Name     string `json:"name"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (h *AuthHandler) Register(req *web.Request) *web.Response {
+	var body registerRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return response.Error(http.StatusBadRequest, "Invalid JSON payload", err.Error())
+	}
+	if strings.TrimSpace(body.Name) == "" || strings.TrimSpace(body.Email) == "" || len(body.Password) < 6 {
+		return response.Error(http.StatusUnprocessableEntity, "Validation failed", map[string]string{
+			"detail": "name, email, and password (min 6 chars) are required",
+		})
+	}
+
+	user, token, err := h.auth.Register(req.Context(), body.Name, body.Email, body.Password)
+	if errors.Is(err, service.ErrEmailAlreadyUsed) {
+		return response.Error(http.StatusConflict, "Email already registered", nil)
+	}
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to register", err.Error())
+	}
+
+	return response.Created("Registration successful", map[string]any{
+		"user":  user,
+		"token": token,
+	})
+}
+
+func (h *AuthHandler) Login(req *web.Request) *web.Response {
+	var body loginRequest
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return response.Error(http.StatusBadRequest, "Invalid JSON payload", err.Error())
+	}
+
+	user, token, err := h.auth.Login(req.Context(), body.Email, body.Password)
+	if errors.Is(err, service.ErrInvalidCreds) {
+		return response.Error(http.StatusUnauthorized, "Invalid email or password", nil)
+	}
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to login", err.Error())
+	}
+
+	return response.OK("Login successful", map[string]any{
+		"user":  user,
+		"token": token,
+	})
+}
+
+func (h *AuthHandler) Logout(req *web.Request) *web.Response {
+	token := extractBearerToken(req)
+	if token != "" {
+		h.auth.Logout(token)
+	}
+	return response.OK("Logged out", nil)
+}
+
+func (h *AuthHandler) Me(req *web.Request) *web.Response {
+	token := extractBearerToken(req)
+	if token == "" {
+		return response.Error(http.StatusUnauthorized, "Missing authorization token", nil)
+	}
+	user, err := h.auth.CurrentUser(req.Context(), token)
+	if err != nil {
+		return response.Error(http.StatusUnauthorized, "Unauthorized", nil)
+	}
+	return response.OK("Authenticated user", user)
+}
+
+func extractBearerToken(req *web.Request) string {
+	auth := req.Header.Get("Authorization")
+	if strings.HasPrefix(auth, "Bearer ") {
+		return strings.TrimPrefix(auth, "Bearer ")
+	}
+	return ""
+}
