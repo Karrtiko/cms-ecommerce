@@ -2,15 +2,6 @@ import { useEffect, useState } from 'react';
 import { renderCmsSection } from '../components/cms/ComponentRegistry';
 import type { PageSection, StoreTheme } from '../components/cms/types';
 
-interface ThemeConfig {
-  primary_color: string;
-  accent_color: string;
-  bg_color: string;
-  surface_color: string;
-  text_color: string;
-  font_pair: string;
-}
-
 interface User {
   id: number;
   name: string;
@@ -30,13 +21,19 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
   const [sections, setSections] = useState<PageSection[]>([]);
   const [notFound, setNotFound] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [authModal, setAuthModal] = useState<'login' | 'register' | null>(null);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [storeName, setStoreName] = useState('Brand Store');
 
   useEffect(() => {
+    fetch('/api/v1/public/globals')
+      .then((r) => r.json())
+      .then((res) => {
+        const item = (res?.data || []).find((g: { setting_key: string; value_json: string }) => g.setting_key === 'site_identity');
+        if (item?.value_json) {
+          const parsed = JSON.parse(item.value_json);
+          if (parsed?.store_name) setStoreName(parsed.store_name);
+        }
+      })
+      .catch(() => {});
     const token = localStorage.getItem('noora_token');
     if (token) {
       fetch('/api/v1/auth/me', { headers: { Authorization: `Bearer ${token}` } })
@@ -74,27 +71,6 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
       .catch(() => {});
   }, [slug]);
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    const endpoint = authModal === 'register' ? '/api/v1/auth/register' : '/api/v1/auth/login';
-    const payload = authModal === 'register' ? { name, email, password } : { email, password };
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (json?.success && json?.data?.token) {
-      localStorage.setItem('noora_token', json.data.token);
-      setUser(json.data.user);
-      setAuthModal(null);
-      window.location.href = '/admin/orders';
-    } else {
-      setAuthError(json?.message || 'Autentikasi gagal');
-    }
-  };
-
   const handleLogout = async () => {
     const token = localStorage.getItem('noora_token');
     if (token) {
@@ -118,43 +94,32 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <a href="/" className="text-xl font-bold tracking-tight" style={{ color: theme.primary_color }}>
-            Brand Store
+            {storeName}
           </a>
           <nav className="flex items-center gap-4 text-sm font-medium">
             <a href="/" className="hover:opacity-75">Beranda</a>
             <a href="/katalog" className="hover:opacity-75">Katalog</a>
             {user ? (
               <>
-                <a href="/admin/builder" className="rounded-md border px-3 py-1.5 hover:bg-black/5">
-                  CMS Studio
-                </a>
                 <a
-                  href="/admin/orders"
+                  href="/dashboard"
                   className="rounded-md px-3 py-1.5 text-white"
                   style={{ backgroundColor: theme.primary_color }}
                 >
-                  Dashboard Admin
+                  Dashboard
                 </a>
                 <button onClick={handleLogout} className="text-xs opacity-70 hover:opacity-100">
                   Logout ({user.name})
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  onClick={() => setAuthModal('login')}
-                  className="rounded-md border px-3 py-1.5 hover:bg-black/5"
-                >
-                  Login
-                </button>
-                <button
-                  onClick={() => setAuthModal('register')}
-                  className="rounded-md px-3 py-1.5 text-white"
-                  style={{ backgroundColor: theme.primary_color }}
-                >
-                  Register
-                </button>
-              </>
+              <a
+                href="/account"
+                className="rounded-md px-4 py-1.5 text-white"
+                style={{ backgroundColor: theme.primary_color }}
+              >
+                Account
+              </a>
             )}
           </nav>
         </div>
@@ -203,56 +168,6 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
           )}
         </section>
       </main>
-
-      {authModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-xl bg-white p-6 text-slate-900 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold capitalize">{authModal}</h2>
-              <button onClick={() => setAuthModal(null)} className="text-sm text-slate-400 hover:text-slate-700">
-                ✕
-              </button>
-            </div>
-            {authError && (
-              <div className="mb-3 rounded bg-red-50 p-2 text-xs text-red-600">{authError}</div>
-            )}
-            <form onSubmit={handleAuth} className="space-y-3 text-sm">
-              {authModal === 'register' && (
-                <input
-                  required
-                  placeholder="Nama Lengkap"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border px-3 py-2"
-                />
-              )}
-              <input
-                required
-                type="email"
-                placeholder="Email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border px-3 py-2"
-              />
-              <input
-                required
-                type="password"
-                placeholder="Password (min 6 karakter)"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border px-3 py-2"
-              />
-              <button
-                type="submit"
-                className="w-full rounded-lg py-2.5 font-semibold text-white"
-                style={{ backgroundColor: theme.primary_color }}
-              >
-                {authModal === 'register' ? 'Daftar Sekarang' : 'Masuk ke Dashboard'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

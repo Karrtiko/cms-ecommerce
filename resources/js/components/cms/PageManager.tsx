@@ -1,24 +1,108 @@
 import { useEffect, useState } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
-import type { PageSection, SectionType } from './types';
+import {
+  ArrowDown,
+  ArrowUp,
+  Monitor,
+  Plus,
+  Save,
+  Smartphone,
+  Tablet,
+  Trash2,
+} from 'lucide-react';
+import { renderCmsSection } from './ComponentRegistry';
+import type { PageSection, SectionType, StoreTheme } from './types';
 
-const SECTION_TYPES: SectionType[] = ['Heading', 'Paragraph', 'Button', 'Promo Box'];
-const RESERVED_SLUGS = ['admin', 'api', 'login', 'logout', 'register'];
+type Viewport = 'desktop' | 'tablet' | 'mobile';
+
+const SECTION_TYPES: SectionType[] = [
+  'HeroBanner',
+  'Heading',
+  'Paragraph',
+  'Button',
+  'Promo Box',
+  'ProductGrid',
+  'RichText',
+];
+
+const RESERVED_SLUGS = ['admin', 'api', 'account', 'dashboard', 'login', 'logout', 'register'];
 
 function isReservedSlug(slug: string): boolean {
   const normalized = slug.trim().replace(/^\/+|\/+$/g, '').toLowerCase();
   return RESERVED_SLUGS.some((r) => normalized === r || normalized.startsWith(`${r}/`));
 }
 
+function createDefaultSection(type: SectionType): PageSection {
+  const id = String(Date.now());
+  switch (type) {
+    case 'HeroBanner':
+      return {
+        id,
+        type,
+        props: {
+          headline: 'Koleksi Terbaru Brand Anda',
+          subheadline: 'Desain pilihan dengan kualitas terbaik untuk aktivitas harian.',
+          cta: { label: 'Lihat Katalog', href: '/katalog' },
+        },
+      };
+    case 'Button':
+      return { id, type, text: 'Belanja Sekarang', props: { label: 'Belanja Sekarang', href: '/katalog' } };
+    case 'ProductGrid':
+      return { id, type, props: { title: 'Produk Pilihan', category_slug: 'semua', limit: 8 } };
+    case 'RichText':
+      return { id, type, props: { content_text: 'Tuliskan cerita atau informasi tentang toko Anda di sini.' } };
+    default:
+      return { id, type, text: `${type} Baru` };
+  }
+}
+
 export function PageManager() {
   const [slug, setSlug] = useState('home');
+  const [storeName, setStoreName] = useState('Brand Store');
+  const [viewport, setViewport] = useState<Viewport>('desktop');
+  const [theme, setTheme] = useState<StoreTheme>({
+    primary_color: '#8B5A2B',
+    accent_color: '#D97757',
+    bg_color: '#FAF8F5',
+    surface_color: '#FFFFFF',
+    text_color: '#1F2937',
+    font_pair: 'Sans',
+  });
   const [sections, setSections] = useState<PageSection[]>([
-    { id: '1', type: 'Heading', text: 'Koleksi Terbaru Brand Anda' },
-    { id: '2', type: 'Paragraph', text: 'Temukan produk pilihan dengan kualitas terbaik.' },
-    { id: '3', type: 'Button', text: 'Lihat Katalog' },
+    {
+      id: '1',
+      type: 'HeroBanner',
+      props: {
+        headline: 'Produk Pilihan untuk Aktivitas Harian',
+        subheadline: 'Pesan langsung melalui katalog dan konfirmasi mudah via WhatsApp.',
+        cta: { label: 'Lihat Katalog Produk', href: '/katalog' },
+      },
+    },
   ]);
+  const [selectedId, setSelectedId] = useState<string | null>('1');
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    fetch('/api/v1/public/globals')
+      .then((r) => r.json())
+      .then((res) => {
+        const item = (res?.data || []).find(
+          (g: { setting_key: string; value_json: string }) => g.setting_key === 'site_identity'
+        );
+        if (item?.value_json) {
+          const parsed = JSON.parse(item.value_json);
+          if (parsed?.store_name) setStoreName(parsed.store_name);
+        }
+      })
+      .catch(() => { });
+
+    fetch('/api/v1/storefront/config')
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.data?.theme) setTheme(res.data.theme);
+      })
+      .catch(() => { });
+  }, []);
 
   useEffect(() => {
     const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '') || 'home';
@@ -29,116 +113,374 @@ export function PageManager() {
           const parsed = JSON.parse(res.data.sections_json);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setSections(parsed);
+            setSelectedId(parsed[0].id);
           }
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [slug]);
 
   const addSection = (type: SectionType) => {
-    setSections((prev) => [...prev, { id: String(Date.now()), type, text: `${type} Baru` }]);
+    const item = createDefaultSection(type);
+    setSections((prev) => [...prev, item]);
+    setSelectedId(item.id);
   };
 
-  const updateText = (id: string, text: string) => {
-    setSections((prev) => prev.map((s) => (s.id === id ? { ...s, text } : s)));
-  };
+    const moveSection = (index: number, dir: -1 | 1) => {
+      const target = index + dir;
+      if (target < 0 || target >= sections.length) return;
+      const next = [...sections];
+      [next[index], next[target]] = [next[target], next[index]];
+      setSections(next);
+    };
 
-  const removeSection = (id: string) => {
-    setSections((prev) => prev.filter((s) => s.id !== id));
-  };
+    const removeSection = (id: string) => {
+      setSections((prev) => prev.filter((s) => s.id !== id));
+      if (selectedId === id) setSelectedId(null);
+    };
 
-  const savePage = async () => {
-    const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '') || 'home';
-    if (isReservedSlug(cleanSlug)) {
-      setStatusMsg(`Slug "${cleanSlug}" adalah route sistem (reserved) dan dilarang dikelola oleh CMS.`);
-      return;
-    }
-    setSaving(true);
-    setStatusMsg('');
-    const token = localStorage.getItem('noora_token') || '';
-    try {
-      const res = await fetch(`/api/v1/pages/${cleanSlug}`, {
+    const selected = sections.find((s) => s.id === selectedId) || null;
+
+    const updateSelected = (updater: (s: PageSection) => PageSection) => {
+      if (!selectedId) return;
+      setSections((prev) => prev.map((s) => (s.id === selectedId ? updater(s) : s)));
+    };
+
+    const saveStoreName = async () => {
+      const token = localStorage.getItem('noora_token') || '';
+      const res = await fetch('/api/v1/admin/globals/site_identity', {
         method: 'PUT',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({
-          title: cleanSlug === 'home' ? 'Beranda' : cleanSlug,
-          sections_json: JSON.stringify(sections),
-          is_published: true,
-        }),
+        body: JSON.stringify({ value_json: JSON.stringify({ store_name: storeName }) }),
       });
       const json = await res.json();
-      setStatusMsg(json?.success ? 'Halaman disimpan ke database (JSON)!' : json?.message || 'Gagal menyimpan');
-    } finally {
-      setSaving(false);
-    }
+      setStatusMsg(json?.success ? 'Nama store berhasil diperbarui!' : json?.message || 'Gagal menyimpan nama store');
+    };
+
+    const savePage = async () => {
+      const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '') || 'home';
+      if (isReservedSlug(cleanSlug)) {
+        setStatusMsg(`Slug "${cleanSlug}" adalah route sistem (reserved) dan dilarang dikelola oleh CMS.`);
+        return;
+      }
+      setSaving(true);
+      setStatusMsg('');
+      const token = localStorage.getItem('noora_token') || '';
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      try {
+            const [pageRes] = await Promise.all([
+              fetch(`/api/v1/pages/${cleanSlug}`, {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers,
+                body: JSON.stringify({
+                  title: cleanSlug === 'home' ? 'Beranda' : cleanSlug,
+                  sections_json: JSON.stringify(sections),
+                  is_published: true,
+                }),
+              }),
+        fetch('/api/v1/storefront/config', {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({ theme }),
+        }),
+      ]);
+  const json = await pageRes.json();
+  setStatusMsg(json?.success ? `Halaman "/${cleanSlug === 'home' ? '' : cleanSlug}" & tema disimpan!` : json?.message || 'Gagal menyimpan');
+} finally {
+  setSaving(false);
+}
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold">Kelola Halaman Website</h2>
-          <p className="text-xs text-slate-500">Struktur halaman disimpan sebagai JSON ke database SQLite.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            value={slug}
-            onChange={(e) => setSlug(e.target.value)}
-            placeholder="Slug (misal: home, promo)"
-            className="rounded-lg border bg-white px-3 py-2 text-xs"
-          />
-          <button
-            onClick={savePage}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-          >
-            <Save className="h-4 w-4" />
-            {saving ? 'Menyimpan...' : 'Simpan Halaman'}
-          </button>
-        </div>
-      </div>
+const canvasWidth =
+  viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-2xl' : 'w-full';
 
-      {statusMsg && (
-        <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{statusMsg}</div>
-      )}
+return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+          <div>
+            <h2 className="text-lg font-bold">Page Builder ({slug === 'home' ? '/' : `/${slug}`})</h2>
+            <p className="text-xs text-zinc-500">Edit tampilan halaman depan & sub-halaman secara visual (disimpan ke JSON).</p>
+          </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5">
+                {([
+                  ['desktop', Monitor],
+                  ['tablet', Tablet],
+                  ['mobile', Smartphone],
+                ] as const).map(([vp, Icon]) => (
+                  <button
+                    key={vp}
+                    type="button"
+                    onClick={() => setViewport(vp)}
+                    title={vp}
+                    className={`rounded-md p-1.5 ${viewport === vp ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+                      }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </button>
+                ))}
+              </div>
+              <input
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="Slug (home, promo)"
+                className="w-32 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs"
+              />
+              <button
+                onClick={savePage}
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                {saving ? 'Menyimpan...' : 'Simpan Halaman'}
+              </button>
+            </div>
+          </div>
 
-      <div className="flex flex-wrap gap-2">
-        {SECTION_TYPES.map((type) => (
-          <button
-            key={type}
-            onClick={() => addSection(type)}
-            className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-1.5 text-xs font-medium hover:bg-slate-50"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {type}
-          </button>
-        ))}
-      </div>
+          {statusMsg && (
+            <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{statusMsg}</div>
+          )}
 
-      <div className="space-y-3">
-        {sections.map((s) => (
-          <div key={s.id} className="flex items-center gap-3 rounded-xl border bg-white p-3">
-            <span className="w-24 shrink-0 rounded bg-slate-100 px-2 py-1 text-center text-xs font-semibold text-slate-600">
-              {s.type}
-            </span>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+            <label className="text-xs font-semibold text-zinc-700">Nama Store:</label>
             <input
-              value={s.text}
-              onChange={(e) => updateText(s.id, e.target.value)}
-              className="flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              placeholder="Nama Store / Brand"
+              className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm"
             />
             <button
-              onClick={() => removeSection(s.id)}
-              className="rounded p-1.5 text-red-500 hover:bg-red-50"
-              title="Hapus blok"
+              onClick={saveStoreName}
+              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
             >
-              <Trash2 className="h-4 w-4" />
+              Simpan Nama Store
             </button>
           </div>
-        ))}
+
+      <div className="grid gap-4 lg:grid-cols-12">
+        {/* Left Pane: Component Palette */}
+        <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 lg:col-span-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Komponen</p>
+          <div className="space-y-1.5">
+            {SECTION_TYPES.map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => addSection(type)}
+                className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium hover:bg-zinc-100"
+              >
+                <span>{type}</span>
+                <Plus className="h-3.5 w-3.5 text-zinc-400" />
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSections([]);
+              setSelectedId(null);
+            }}
+            className="mt-3 w-full rounded-lg border border-red-200 bg-white py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+          >
+            Kosongkan Kanvas
+          </button>
+        </div>
+
+        {/* Center Pane: Live Preview Canvas */}
+        <div className="rounded-xl border border-zinc-200 bg-zinc-100 p-4 lg:col-span-6">
+          <div
+            className={`mx-auto min-h-[380px] rounded-xl border border-zinc-200 p-6 shadow-xs transition-all space-y-4 ${canvasWidth}`}
+            style={{ backgroundColor: theme.surface_color, color: theme.text_color }}
+          >
+            {sections.length === 0 ? (
+              <div className="flex h-64 items-center justify-center text-center text-xs text-zinc-400">
+                Kanvas kosong. Klik komponen di panel kiri untuk menambahkan blok.
+              </div>
+            ) : (
+              sections.map((s, idx) => {
+                const isSelected = s.id === selectedId;
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => setSelectedId(s.id)}
+                    className={`group relative cursor-pointer rounded-lg p-2 transition-all ${
+                      isSelected ? 'ring-2 ring-zinc-900 bg-zinc-50/40' : 'hover:ring-1 hover:ring-zinc-300'
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between text-[10px] text-zinc-400">
+                      <span className="font-semibold uppercase">{s.type}</span>
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => moveSection(idx, -1)}
+                          className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600"
+                          title="Naik"
+                        >
+                          <ArrowUp className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSection(idx, 1)}
+                          className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600"
+                          title="Turun"
+                        >
+                          <ArrowDown className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSection(s.id)}
+                          className="rounded p-0.5 hover:bg-red-100 text-red-500"
+                          title="Hapus"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    {renderCmsSection(s, theme)}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* Right Pane: Properties Inspector & Theme */}
+        <div className="space-y-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 lg:col-span-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Properti Blok</p>
+            {!selected ? (
+              <p className="mt-2 text-xs text-zinc-400">Pilih blok di kanvas untuk mengedit isinya.</p>
+            ) : (
+              <div className="mt-3 space-y-3 text-xs">
+                {selected.type === 'HeroBanner' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Headline</label>
+                      <input
+                        value={selected.props?.headline || ''}
+                        onChange={(e) =>
+                          updateSelected((s) => ({
+                            ...s,
+                            props: { ...s.props, headline: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Subheadline</label>
+                      <textarea
+                        rows={2}
+                        value={selected.props?.subheadline || ''}
+                        onChange={(e) =>
+                          updateSelected((s) => ({
+                            ...s,
+                            props: { ...s.props, subheadline: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Teks Tombol</label>
+                      <input
+                        value={selected.props?.cta?.label || ''}
+                        onChange={(e) =>
+                          updateSelected((s) => ({
+                            ...s,
+                            props: {
+                              ...s.props,
+                              cta: { ...s.props?.cta, label: e.target.value, href: s.props?.cta?.href || '/katalog' },
+                            },
+                          }))
+                        }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </>
+                ) : selected.type === 'ProductGrid' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Judul Grid</label>
+                      <input
+                        value={selected.props?.title || ''}
+                        onChange={(e) =>
+                          updateSelected((s) => ({ ...s, props: { ...s.props, title: e.target.value } }))
+                        }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Kategori</label>
+                      <input
+                        value={selected.props?.category_slug || 'semua'}
+                        onChange={(e) =>
+                          updateSelected((s) => ({ ...s, props: { ...s.props, category_slug: e.target.value } }))
+                        }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </>
+                ) : selected.type === 'RichText' ? (
+                  <div>
+                    <label className="mb-1 block font-medium text-zinc-700">Konten Teks</label>
+                    <textarea
+                      rows={4}
+                      value={selected.props?.content_text || ''}
+                      onChange={(e) =>
+                        updateSelected((s) => ({ ...s, props: { ...s.props, content_text: e.target.value } }))
+                      }
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block font-medium text-zinc-700">Teks</label>
+                    <input
+                      value={selected.text || ''}
+                      onChange={(e) => updateSelected((s) => ({ ...s, text: e.target.value }))}
+                      className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-zinc-200 pt-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Tema Storefront</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="mb-1 block text-zinc-600">Primary</label>
+                <input
+                  type="color"
+                  value={theme.primary_color}
+                  onChange={(e) => setTheme((t) => ({ ...t, primary_color: e.target.value }))}
+                  className="h-8 w-full cursor-pointer rounded border border-zinc-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-zinc-600">Accent</label>
+                <input
+                  type="color"
+                  value={theme.accent_color}
+                  onChange={(e) => setTheme((t) => ({ ...t, accent_color: e.target.value }))}
+                  className="h-8 w-full cursor-pointer rounded border border-zinc-200 bg-white"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-  );
+            );
 }

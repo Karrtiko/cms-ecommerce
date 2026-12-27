@@ -134,3 +134,57 @@ func TestAuthRBACAndCMSReservedSlugs(t *testing.T) {
 	}).AssertOK()
 	client.AssertDatabaseHas("products", map[string]any{"id": products[0].ID, "stock": 5})
 }
+
+func TestAccountAndWebAuthorization(t *testing.T) {
+	client := tests.New(t)
+
+	// Unauthenticated /account renders Auth page
+	client.Get("/account").AssertOK().AssertInertia("Auth")
+
+	// Unauthenticated /admin/builder redirects to /account
+	client.Get("/admin/builder").AssertRedirect("/account")
+
+	// Register customer -> /account renders Auth (not AdminBuilder), /admin/builder returns 403
+	regRes := client.PostJSON("/api/v1/auth/register", map[string]string{
+		"name":     "Regular User",
+		"email":    "user@example.com",
+		"password": "password123",
+	}).AssertStatus(http.StatusCreated)
+
+	var env apiEnvelope
+	_ = json.Unmarshal([]byte(regRes.Body), &env)
+	var regData struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(env.Data, &regData)
+
+	client.WithCookie("auth_token", regData.Token).Get("/account").AssertRedirect("/dashboard")
+	client.WithCookie("auth_token", regData.Token).Get("/dashboard").AssertOK().AssertInertia("Dashboard")
+	client.WithCookie("auth_token", regData.Token).Get("/admin/builder").AssertStatus(http.StatusForbidden)
+
+	// Login admin -> /account redirects to /dashboard, /dashboard renders Dashboard
+	client.Seed("database")
+	loginRes := client.PostJSON("/api/v1/auth/login", map[string]string{
+		"email":    "admin@example.com",
+		"password": "password123",
+	}).AssertOK()
+
+	_ = json.Unmarshal([]byte(loginRes.Body), &env)
+	var loginData struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(env.Data, &loginData)
+
+	adminClient := client.WithCookie("auth_token", loginData.Token)
+	adminClient.Get("/account").AssertRedirect("/dashboard")
+	adminClient.Get("/dashboard").AssertOK().AssertInertia("Dashboard")
+	adminClient.Get("/dashboard/product").AssertOK().AssertInertia("Dashboard").AssertProp("section", "product")
+	adminClient.Get("/admin/builder").AssertOK().AssertInertia("AdminBuilder")
+
+	// Reserved slug "account" is rejected
+	client.WithToken(loginData.Token).PutJSON("/api/v1/pages/account", map[string]any{
+		"title":         "Fake Account",
+		"sections_json": "[]",
+		"is_published":  true,
+	}).AssertStatus(http.StatusUnprocessableEntity)
+}

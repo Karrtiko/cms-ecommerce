@@ -24,6 +24,7 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*User, error)
 	FindByID(ctx context.Context, id int64) (*User, error)
 	Create(ctx context.Context, user *User) error
+	UpdateProfile(ctx context.Context, id int64, name, email, passwordHash string) error
 	SaveToken(ctx context.Context, userID int64, token string) error
 	FindUserIDByToken(ctx context.Context, token string) (int64, error)
 	DeleteToken(ctx context.Context, token string) error
@@ -81,6 +82,21 @@ func (r *LaravelUserRepository) Create(ctx context.Context, user *User) error {
 	if err == nil {
 		user.ID = created.ID
 	}
+	return err
+}
+
+func (r *LaravelUserRepository) UpdateProfile(ctx context.Context, id int64, name, email, passwordHash string) error {
+	if passwordHash != "" {
+		_, err := db.Exec(ctx,
+			`UPDATE users SET name = ?, email = ?, password = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+			name, email, passwordHash, id,
+		)
+		return err
+	}
+	_, err := db.Exec(ctx,
+		`UPDATE users SET name = ?, email = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+		name, email, id,
+	)
 	return err
 }
 

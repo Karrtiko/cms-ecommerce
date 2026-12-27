@@ -39,6 +39,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Post("/v1/auth/login", authHandler.Login)
 	route.Post("/v1/auth/logout", authHandler.Logout)
 	route.Get("/v1/auth/me", authHandler.Me)
+	route.Put("/v1/auth/profile", authHandler.UpdateProfile)
 
 	// Products & Media
 	route.Get("/v1/products", productHandler.List)

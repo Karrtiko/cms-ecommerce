@@ -80,6 +80,21 @@ func (s *AuthService) CurrentUser(ctx context.Context, token string) (*repositor
 	return s.users.FindByID(ctx, userID)
 }
 
+func (s *AuthService) UpdateProfile(ctx context.Context, userID int64, name, email, newPassword string) (*repository.User, error) {
+	var hash string
+	if newPassword != "" {
+		b, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+		if err != nil {
+			return nil, err
+		}
+		hash = string(b)
+	}
+	if err := s.users.UpdateProfile(ctx, userID, name, email, hash); err != nil {
+		return nil, err
+	}
+	return s.users.FindByID(ctx, userID)
+}
+
 func (s *AuthService) createSession(ctx context.Context, userID int64) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

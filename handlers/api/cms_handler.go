@@ -70,7 +70,7 @@ func (h *CMSHandler) GetPage(req *web.Request) *web.Response {
 	return response.OK("Page loaded", page)
 }
 
-var reservedSlugs = []string{"admin", "api", "login", "logout", "register"}
+var reservedSlugs = []string{"admin", "api", "account", "dashboard", "login", "logout", "register"}
 
 func isReservedSlug(slug string) bool {
 	s := strings.ToLower(strings.Trim(strings.TrimSpace(slug), "/"))

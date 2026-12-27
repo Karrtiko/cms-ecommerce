@@ -53,6 +53,12 @@ func (h *AuthHandler) Register(req *web.Request) *web.Response {
 	return response.Created("Registration successful", map[string]any{
 		"user":  user,
 		"token": token,
+	}).WithCookie(&http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	})
 }
 
@@ -73,19 +79,32 @@ func (h *AuthHandler) Login(req *web.Request) *web.Response {
 	return response.OK("Login successful", map[string]any{
 		"user":  user,
 		"token": token,
+	}).WithCookie(&http.Cookie{
+		Name:     "auth_token",
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
 	})
 }
 
 func (h *AuthHandler) Logout(req *web.Request) *web.Response {
-	token := extractBearerToken(req)
+	token := ExtractAuthToken(req)
 	if token != "" {
 		h.auth.Logout(req.Context(), token)
 	}
-	return response.OK("Logged out", nil)
+	return response.OK("Logged out", nil).WithCookie(&http.Cookie{
+		Name:     "auth_token",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	})
 }
 
 func (h *AuthHandler) Me(req *web.Request) *web.Response {
-	token := extractBearerToken(req)
+	token := ExtractAuthToken(req)
 	if token == "" {
 		return response.Error(http.StatusUnauthorized, "Missing authorization token", nil)
 	}
@@ -96,10 +115,41 @@ func (h *AuthHandler) Me(req *web.Request) *web.Response {
 	return response.OK("Authenticated user", user)
 }
 
-func extractBearerToken(req *web.Request) string {
+func (h *AuthHandler) UpdateProfile(req *web.Request) *web.Response {
+	token := ExtractAuthToken(req)
+	if token == "" {
+		return response.Error(http.StatusUnauthorized, "Missing authorization token", nil)
+	}
+	user, err := h.auth.CurrentUser(req.Context(), token)
+	if err != nil {
+		return response.Error(http.StatusUnauthorized, "Unauthorized", nil)
+	}
+	var body struct {
+		Name     string `json:"name"`
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return response.Error(http.StatusBadRequest, "Invalid JSON payload", err.Error())
+	}
+	if strings.TrimSpace(body.Name) == "" || strings.TrimSpace(body.Email) == "" {
+		return response.Error(http.StatusUnprocessableEntity, "name and email are required", nil)
+	}
+	updated, err := h.auth.UpdateProfile(req.Context(), user.ID, body.Name, body.Email, body.Password)
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to update profile", err.Error())
+	}
+	return response.OK("Profile updated", updated)
+}
+
+// ExtractAuthToken reads the token from the Bearer header or the auth_token cookie.
+func ExtractAuthToken(req *web.Request) string {
 	auth := req.Header.Get("Authorization")
 	if strings.HasPrefix(auth, "Bearer ") {
 		return strings.TrimPrefix(auth, "Bearer ")
+	}
+	if c, err := req.Cookie("auth_token"); err == nil && c.Value != "" {
+		return c.Value
 	}
 	return ""
 }
