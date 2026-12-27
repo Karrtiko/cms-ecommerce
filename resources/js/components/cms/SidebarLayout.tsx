@@ -69,16 +69,16 @@ export function SidebarLayout({ title, subtitle, items, activeKey, children }: S
   return (
     <div className="flex min-h-screen bg-zinc-100 text-zinc-900">
       {!collapsed && (
-        <aside className="flex w-64 shrink-0 flex-col justify-between p-3">
-          <div>
+        <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col justify-between p-3">
+          <div className="flex min-h-0 flex-1 flex-col">
             <a
               href="/"
-              className="mb-2 flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
+              className="mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900"
             >
               <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{storeName}</span>
             </a>
-            <div className="flex items-center justify-between px-3 py-2">
+            <div className="flex shrink-0 items-center justify-between px-3 py-2">
               <div>
                 <p className="text-sm font-bold tracking-tight text-zinc-900">{title}</p>
                 <p className="text-[11px] text-zinc-500">{subtitle}</p>
@@ -92,7 +92,7 @@ export function SidebarLayout({ title, subtitle, items, activeKey, children }: S
               </button>
             </div>
 
-            <nav className="mt-4 space-y-1">
+            <nav className="mt-4 flex-1 space-y-1 overflow-y-auto pr-1">
               {items.map(({ key, label, href, icon: Icon }) => {
                 const active = activeKey === key;
                 return (
@@ -113,7 +113,7 @@ export function SidebarLayout({ title, subtitle, items, activeKey, children }: S
             </nav>
           </div>
 
-          <div className="border-t border-zinc-200 pt-3">
+          <div className="shrink-0 border-t border-zinc-200 pt-3">
             <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-zinc-200/70">
               <div className="flex items-center gap-2.5 overflow-hidden">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-xs font-bold text-white">
@@ -150,7 +150,7 @@ export function SidebarLayout({ title, subtitle, items, activeKey, children }: S
               </button>
             </div>
           )}
-          <div className="mx-auto max-w-5xl">{children}</div>
+          <div className="w-full">{children}</div>
         </div>
       </main>
     </div>

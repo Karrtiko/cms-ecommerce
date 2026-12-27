@@ -1,10 +1,15 @@
 export type SectionType =
+  | 'HeroBanner'
   | 'Heading'
   | 'Paragraph'
   | 'Button'
+  | 'Image'
+  | 'Badge'
+  | 'Divider'
   | 'Promo Box'
-  | 'HeroBanner'
   | 'ProductGrid'
+  | 'FAQ'
+  | 'Testimonial'
   | 'RichText';
 
 export interface PageSection {

@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, PanelTop, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { BRAND_ICONS, NavbarBrand } from './NavbarBrand';
-import type { BrandDisplayMode, NavbarData, NavbarLink } from './types';
+import type { BrandDisplayMode, NavbarData, NavbarLink, StoreTheme } from './types';
 
 const DEFAULT_NAVBAR: NavbarData = {
   showAnnouncement: false,
   announcementText: 'Gratis Ongkir Min. Belanja Rp 150.000',
-  announcementBgColor: '#18181B',
-  bgColor: '#FFFFFF',
-  textColor: '#1F2937',
   brandDisplay: 'text',
   brandIcon: 'store',
   brandLogoUrl: '',
@@ -18,7 +15,7 @@ const DEFAULT_NAVBAR: NavbarData = {
   ],
 };
 
-export function NavbarEditor() {
+export function NavbarEditor({ theme }: { theme: StoreTheme }) {
   const [navbar, setNavbar] = useState<NavbarData>(DEFAULT_NAVBAR);
   const [newLabel, setNewLabel] = useState('');
   const [newHref, setNewHref] = useState('');
@@ -143,7 +140,7 @@ export function NavbarEditor() {
               {navbar.showAnnouncement && navbar.announcementText && (
                 <div
                   className="px-3 py-1.5 text-center text-[11px] font-medium text-white"
-                  style={{ backgroundColor: navbar.announcementBgColor || '#18181B' }}
+                  style={{ backgroundColor: navbar.announcementBgColor || theme.accent_color }}
                 >
                   {navbar.announcementText}
                 </div>
@@ -151,22 +148,27 @@ export function NavbarEditor() {
               <div
                 className="flex items-center justify-between px-4 py-3 text-xs"
                 style={{
-                  backgroundColor: navbar.bgColor || '#FFFFFF',
-                  color: navbar.textColor || '#1F2937',
+                  backgroundColor: navbar.bgColor || theme.surface_color,
+                  color: navbar.textColor || theme.text_color,
                 }}
               >
-                <NavbarBrand
-                  storeName="Brand Store"
-                  display={navbar.brandDisplay}
-                  iconKey={navbar.brandIcon}
-                  logoUrl={navbar.brandLogoUrl}
-                  size="sm"
-                />
+                <span style={{ color: navbar.textColor || theme.primary_color }}>
+                  <NavbarBrand
+                    storeName="Brand Store"
+                    display={navbar.brandDisplay}
+                    iconKey={navbar.brandIcon}
+                    logoUrl={navbar.brandLogoUrl}
+                    size="sm"
+                  />
+                </span>
                 <div className="flex items-center gap-4">
                   {navbar.links.map((l) => (
                     <span key={l.id}>{l.label}</span>
                   ))}
-                  <span className="rounded bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white">
+                  <span
+                    className="rounded px-2.5 py-1 text-[11px] font-medium text-white"
+                    style={{ backgroundColor: theme.primary_color }}
+                  >
                     Account
                   </span>
                 </div>
@@ -180,7 +182,7 @@ export function NavbarEditor() {
                 <label className="mb-1 block font-medium text-zinc-700">Background Navbar</label>
                 <input
                   type="color"
-                  value={navbar.bgColor || '#FFFFFF'}
+                  value={navbar.bgColor || theme.surface_color}
                   onChange={(e) => setNavbar((p) => ({ ...p, bgColor: e.target.value }))}
                   className="h-8 w-full cursor-pointer rounded border border-zinc-200 bg-white"
                 />
@@ -189,7 +191,7 @@ export function NavbarEditor() {
                 <label className="mb-1 block font-medium text-zinc-700">Warna Teks</label>
                 <input
                   type="color"
-                  value={navbar.textColor || '#1F2937'}
+                  value={navbar.textColor || theme.text_color}
                   onChange={(e) => setNavbar((p) => ({ ...p, textColor: e.target.value }))}
                   className="h-8 w-full cursor-pointer rounded border border-zinc-200 bg-white"
                 />
@@ -198,7 +200,7 @@ export function NavbarEditor() {
                 <label className="mb-1 block font-medium text-zinc-700">Warna Announcement</label>
                 <input
                   type="color"
-                  value={navbar.announcementBgColor || '#18181B'}
+                  value={navbar.announcementBgColor || theme.accent_color}
                   onChange={(e) => setNavbar((p) => ({ ...p, announcementBgColor: e.target.value }))}
                   className="h-8 w-full cursor-pointer rounded border border-zinc-200 bg-white"
                 />

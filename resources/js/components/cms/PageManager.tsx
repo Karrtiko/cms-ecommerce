@@ -1,13 +1,28 @@
 import { useEffect, useState } from 'react';
 import {
+  AlignLeft,
   ArrowDown,
   ArrowUp,
+  FileText,
+  Globe,
+  GripVertical,
+  Grid,
+  HelpCircle,
+  Image as ImageIcon,
+  Megaphone,
+  Minus,
   Monitor,
+  MousePointerClick,
   Plus,
+  Quote,
   Save,
   Smartphone,
+  Sparkles,
   Tablet,
+  Tag,
   Trash2,
+  Type,
+  type LucideIcon,
 } from 'lucide-react';
 import { renderCmsSection } from './ComponentRegistry';
 import { NavbarEditor } from './NavbarEditor';
@@ -15,14 +30,19 @@ import type { PageSection, SectionType, StoreTheme } from './types';
 
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 
-const SECTION_TYPES: SectionType[] = [
-  'HeroBanner',
-  'Heading',
-  'Paragraph',
-  'Button',
-  'Promo Box',
-  'ProductGrid',
-  'RichText',
+const PALETTE_ITEMS: { type: SectionType; label: string; icon: LucideIcon }[] = [
+  { type: 'HeroBanner', label: 'Hero Banner', icon: Sparkles },
+  { type: 'Heading', label: 'Heading', icon: Type },
+  { type: 'Paragraph', label: 'Paragraph', icon: AlignLeft },
+  { type: 'Button', label: 'Button (CTA)', icon: MousePointerClick },
+  { type: 'Image', label: 'Image', icon: ImageIcon },
+  { type: 'Badge', label: 'Badge', icon: Tag },
+  { type: 'Divider', label: 'Divider', icon: Minus },
+  { type: 'Promo Box', label: 'Promo Box', icon: Megaphone },
+  { type: 'ProductGrid', label: 'Product Grid', icon: Grid },
+  { type: 'FAQ', label: 'FAQ', icon: HelpCircle },
+  { type: 'Testimonial', label: 'Testimonial', icon: Quote },
+  { type: 'RichText', label: 'Rich Text', icon: FileText },
 ];
 
 const RESERVED_SLUGS = ['admin', 'api', 'account', 'dashboard', 'login', 'logout', 'register'];
@@ -47,8 +67,18 @@ function createDefaultSection(type: SectionType): PageSection {
       };
     case 'Button':
       return { id, type, text: 'Belanja Sekarang', props: { label: 'Belanja Sekarang', href: '/katalog' } };
+    case 'Image':
+      return { id, type, props: { url: '', alt: 'Gambar Produk' } };
+    case 'Badge':
+      return { id, type, text: 'New Arrival' };
+    case 'Divider':
+      return { id, type };
     case 'ProductGrid':
       return { id, type, props: { title: 'Produk Pilihan', category_slug: 'semua', limit: 8 } };
+    case 'FAQ':
+      return { id, type, props: { question: 'Bagaimana cara pemesanan?', answer: 'Pilih produk di katalog lalu konfirmasi via WhatsApp.' } };
+    case 'Testimonial':
+      return { id, type, props: { quote: 'Kualitas bahan sangat nyaman dan pengiriman cepat!', author: 'Alya, Bandung' } };
     case 'RichText':
       return { id, type, props: { content_text: 'Tuliskan cerita atau informasi tentang toko Anda di sini.' } };
     default:
@@ -83,8 +113,23 @@ export function PageManager() {
     },
   ]);
   const [selectedId, setSelectedId] = useState<string | null>('1');
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [draggedType, setDraggedType] = useState<SectionType | null>(null);
   const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [isPublished, setIsPublished] = useState(true);
+  const [pendingSwitchSlug, setPendingSwitchSlug] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isDirty]);
 
   const loadPagesList = () => {
     fetch('/api/v1/pages')
@@ -110,14 +155,14 @@ export function PageManager() {
           if (parsed?.store_name) setStoreName(parsed.store_name);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
 
     fetch('/api/v1/storefront/config')
       .then((r) => r.json())
       .then((res) => {
         if (res?.data?.theme) setTheme(res.data.theme);
       })
-      .catch(() => { });
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -131,138 +176,174 @@ export function PageManager() {
             setSections(parsed);
             setSelectedId(parsed[0].id);
           }
+          setIsPublished(res.data.is_published ?? true);
         }
+        setIsDirty(false);
       })
-      .catch(() => { });
+      .catch(() => {});
   }, [slug]);
 
-  const addSection = (type: SectionType) => {
-    const item = createDefaultSection(type);
-    setSections((prev) => [...prev, item]);
-    setSelectedId(item.id);
+  const switchPage = (targetSlug: string) => {
+    if (targetSlug === slug) return;
+    if (isDirty || !isPublished) {
+      setPendingSwitchSlug(targetSlug);
+      return;
+    }
+    setErrorMsg('');
+    setStatusMsg('');
+    setSlug(targetSlug);
   };
 
-    const moveSection = (index: number, dir: -1 | 1) => {
-      const target = index + dir;
-      if (target < 0 || target >= sections.length) return;
+  const addSection = (type: SectionType, insertAt?: number) => {
+    const item = createDefaultSection(type);
+    setSections((prev) => {
+      if (insertAt === undefined) return [...prev, item];
+      const next = [...prev];
+      next.splice(insertAt, 0, item);
+      return next;
+    });
+    setSelectedId(item.id);
+    setIsDirty(true);
+  };
+
+  const moveSection = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= sections.length) return;
+    const next = [...sections];
+    [next[index], next[target]] = [next[target], next[index]];
+    setSections(next);
+    setIsDirty(true);
+  };
+
+  const handleDropOnBlock = (targetIndex: number) => {
+    if (draggedType) {
+      addSection(draggedType, targetIndex);
+      setDraggedType(null);
+      return;
+    }
+    if (draggedIndex !== null && draggedIndex !== targetIndex) {
       const next = [...sections];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [moved] = next.splice(draggedIndex, 1);
+      next.splice(targetIndex, 0, moved);
       setSections(next);
-    };
+      setIsDirty(true);
+    }
+    setDraggedIndex(null);
+  };
 
-    const removeSection = (id: string) => {
-      setSections((prev) => prev.filter((s) => s.id !== id));
-      if (selectedId === id) setSelectedId(null);
-    };
+  const handleDropOnCanvas = () => {
+    if (draggedType) {
+      addSection(draggedType);
+      setDraggedType(null);
+    }
+    setDraggedIndex(null);
+  };
 
-    const selected = sections.find((s) => s.id === selectedId) || null;
+  const removeSection = (id: string) => {
+    setSections((prev) => prev.filter((s) => s.id !== id));
+    if (selectedId === id) setSelectedId(null);
+    setIsDirty(true);
+  };
 
-    const updateSelected = (updater: (s: PageSection) => PageSection) => {
-      if (!selectedId) return;
-      setSections((prev) => prev.map((s) => (s.id === selectedId ? updater(s) : s)));
-    };
+  const selected = sections.find((s) => s.id === selectedId) || null;
 
-    const saveStoreName = async () => {
-      const token = localStorage.getItem('noora_token') || '';
-      const res = await fetch('/api/v1/admin/globals/site_identity', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ value_json: JSON.stringify({ store_name: storeName }) }),
-      });
-      const json = await res.json();
-      setStatusMsg(json?.success ? 'Nama store berhasil diperbarui!' : json?.message || 'Gagal menyimpan nama store');
-    };
+  const updateSelected = (updater: (s: PageSection) => PageSection) => {
+    if (!selectedId) return;
+    setSections((prev) => prev.map((s) => (s.id === selectedId ? updater(s) : s)));
+    setIsDirty(true);
+  };
 
-    const createNewPage = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setErrorMsg('');
-      setStatusMsg('');
-      const clean = newPageSlug
-        .trim()
-        .toLowerCase()
-        .replace(/^\/+|\/+$/g, '')
-        .replace(/\s+/g, '-');
-      if (!clean) return;
-      if (isReservedSlug(clean)) {
-        setErrorMsg(`Slug "${clean}" adalah route sistem (seperti dashboard/admin) dan dilarang dibuat atau diedit oleh CMS.`);
-        return;
-      }
-      const token = localStorage.getItem('noora_token') || '';
-      const initialSections: PageSection[] = [
-        { id: String(Date.now()), type: 'Heading', text: `Halaman ${clean}` },
-      ];
-      const res = await fetch(`/api/v1/pages/${clean}`, {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          title: clean,
-          sections_json: JSON.stringify(initialSections),
-          is_published: true,
-        }),
-      });
-      const json = await res.json();
-      if (json?.success) {
-        setNewPageSlug('');
-        setSlug(clean);
-        setSections(initialSections);
-        setSelectedId(initialSections[0].id);
-        loadPagesList();
-        setStatusMsg(`Halaman "/${clean}" berhasil dibuat!`);
-      } else {
-        setErrorMsg(json?.message || 'Gagal membuat halaman baru');
-      }
-    };
-
-    const deletePage = async (targetSlug: string) => {
-      if (targetSlug === 'home' || isReservedSlug(targetSlug)) return;
-      const token = localStorage.getItem('noora_token') || '';
-      const res = await fetch(`/api/v1/pages/${targetSlug}`, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      const json = await res.json();
-      if (json?.success) {
-        if (slug === targetSlug) setSlug('home');
-        loadPagesList();
-        setStatusMsg(`Halaman "/${targetSlug}" dihapus.`);
-      }
-    };
-
-    const savePage = async () => {
-      const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '') || 'home';
-      if (isReservedSlug(cleanSlug)) {
-        setErrorMsg(`Slug "${cleanSlug}" adalah route sistem (reserved) dan dilarang dikelola oleh CMS.`);
-        return;
-      }
-      setSaving(true);
-      setErrorMsg('');
-      setStatusMsg('');
-      const token = localStorage.getItem('noora_token') || '';
-      const headers: Record<string, string> = {
+  const saveStoreName = async () => {
+    const token = localStorage.getItem('noora_token') || '';
+    const res = await fetch('/api/v1/admin/globals/site_identity', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-      try {
-            const [pageRes] = await Promise.all([
-              fetch(`/api/v1/pages/${cleanSlug}`, {
-                method: 'PUT',
-                credentials: 'same-origin',
-                headers,
-                body: JSON.stringify({
-                  title: cleanSlug === 'home' ? 'Beranda' : cleanSlug,
-                  sections_json: JSON.stringify(sections),
-                  is_published: true,
-                }),
-              }),
+      },
+      body: JSON.stringify({ value_json: JSON.stringify({ store_name: storeName }) }),
+    });
+    const json = await res.json();
+    setStatusMsg(json?.success ? 'Nama store berhasil diperbarui!' : json?.message || 'Gagal menyimpan nama store');
+  };
+
+  const createNewPage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setStatusMsg('');
+    const clean = newPageSlug.trim().toLowerCase().replace(/^\/+|\/+$/g, '').replace(/\s+/g, '-');
+    if (!clean) return;
+    if (isReservedSlug(clean)) {
+      setErrorMsg(`Slug "${clean}" adalah route sistem (seperti dashboard/admin) dan dilarang dibuat atau diedit oleh CMS.`);
+      return;
+    }
+    const token = localStorage.getItem('noora_token') || '';
+    const initialSections: PageSection[] = [{ id: String(Date.now()), type: 'Heading', text: `Halaman ${clean}` }];
+    const res = await fetch(`/api/v1/pages/${clean}`, {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ title: clean, sections_json: JSON.stringify(initialSections), is_published: true }),
+    });
+    const json = await res.json();
+    if (json?.success) {
+      setNewPageSlug('');
+      setSlug(clean);
+      setSections(initialSections);
+      setSelectedId(initialSections[0].id);
+      loadPagesList();
+      setStatusMsg(`Halaman "/${clean}" berhasil dibuat!`);
+    } else {
+      setErrorMsg(json?.message || 'Gagal membuat halaman baru');
+    }
+  };
+
+  const deletePage = async (targetSlug: string) => {
+    if (targetSlug === 'home' || isReservedSlug(targetSlug)) return;
+    const token = localStorage.getItem('noora_token') || '';
+    const res = await fetch(`/api/v1/pages/${targetSlug}`, {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const json = await res.json();
+    if (json?.success) {
+      if (slug === targetSlug) setSlug('home');
+      loadPagesList();
+      setStatusMsg(`Halaman "/${targetSlug}" dihapus.`);
+    }
+  };
+
+  const savePage = async (publish: boolean): Promise<boolean> => {
+    const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '') || 'home';
+    if (isReservedSlug(cleanSlug)) {
+      setErrorMsg(`Slug "${cleanSlug}" adalah route sistem (reserved) dan dilarang dikelola oleh CMS.`);
+      return false;
+    }
+    setSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    const token = localStorage.getItem('noora_token') || '';
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    try {
+      const [pageRes] = await Promise.all([
+        fetch(`/api/v1/pages/${cleanSlug}`, {
+          method: 'PUT',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({
+            title: cleanSlug === 'home' ? 'Beranda' : cleanSlug,
+            sections_json: JSON.stringify(sections),
+            is_published: publish,
+          }),
+        }),
         fetch('/api/v1/storefront/config', {
           method: 'PUT',
           credentials: 'same-origin',
@@ -270,152 +351,182 @@ export function PageManager() {
           body: JSON.stringify({ theme }),
         }),
       ]);
-  const json = await pageRes.json();
-  if (json?.success) {
-    loadPagesList();
-    setStatusMsg(`Halaman "/${cleanSlug === 'home' ? '' : cleanSlug}" & tema disimpan!`);
-  } else {
-    setErrorMsg(json?.message || 'Gagal menyimpan');
-  }
-} finally {
-  setSaving(false);
-}
+      const json = await pageRes.json();
+      if (json?.success) {
+        setIsDirty(false);
+        setIsPublished(publish);
+        loadPagesList();
+        setStatusMsg(
+          publish
+            ? `Halaman "/${cleanSlug === 'home' ? '' : cleanSlug}" berhasil di-publish!`
+            : `Halaman "/${cleanSlug === 'home' ? '' : cleanSlug}" tersimpan sebagai Draft.`
+        );
+        return true;
+      }
+      setErrorMsg(json?.message || 'Gagal menyimpan');
+      return false;
+    } finally {
+      setSaving(false);
+    }
   };
 
-const canvasWidth =
-  viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-2xl' : 'w-full';
+  const canvasWidth =
+    viewport === 'mobile' ? 'max-w-[390px]' : viewport === 'tablet' ? 'max-w-2xl' : 'w-full';
 
-return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-4">
+        <div className="flex flex-wrap items-center gap-3">
           <div>
             <h2 className="text-lg font-bold">Page Builder ({slug === 'home' ? '/' : `/${slug}`})</h2>
-            <p className="text-xs text-zinc-500">Edit tampilan halaman depan & sub-halaman secara visual (disimpan ke JSON).</p>
+            <p className="text-xs text-zinc-500">Drag & drop komponen ke kanvas untuk menyusun halaman website.</p>
           </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5">
-                {([
-                  ['desktop', Monitor],
-                  ['tablet', Tablet],
-                  ['mobile', Smartphone],
-                ] as const).map(([vp, Icon]) => (
-                  <button
-                    key={vp}
-                    type="button"
-                    onClick={() => setViewport(vp)}
-                    title={vp}
-                    className={`rounded-md p-1.5 ${viewport === vp ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
-                      }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                  </button>
-                ))}
-              </div>
-              <input
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-                placeholder="Slug (home, promo)"
-                className="w-32 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs"
-              />
-              <button
-                onClick={savePage}
-                disabled={saving}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                {saving ? 'Menyimpan...' : 'Simpan Halaman'}
-              </button>
-            </div>
-          </div>
-
-          {errorMsg && (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{errorMsg}</div>
+          {saving ? (
+            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">
+              Menyimpan...
+            </span>
+          ) : isDirty ? (
+            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              Belum Disimpan (Pending)
+            </span>
+          ) : isPublished ? (
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              Tersimpan · Published
+            </span>
+          ) : (
+            <span className="rounded-full bg-zinc-200 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-700">
+              Tersimpan · Draft
+            </span>
           )}
-          {statusMsg && (
-            <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{statusMsg}</div>
-          )}
-
-          {/* Multi-Page Switcher & Create New Page */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {pages.map((p) => (
-                <div key={p.slug} className="inline-flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg('');
-                      setSlug(p.slug);
-                    }}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                      slug === p.slug
-                        ? 'bg-zinc-900 text-white'
-                        : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
-                    }`}
-                  >
-                    {p.slug === 'home' ? '/ (Home)' : `/${p.slug}`}
-                  </button>
-                  {p.slug !== 'home' && (
-                    <button
-                      type="button"
-                      onClick={() => deletePage(p.slug)}
-                      title={`Hapus /${p.slug}`}
-                      className="ml-0.5 rounded p-1 text-zinc-400 hover:text-red-600"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            <form onSubmit={createNewPage} className="flex items-center gap-1.5">
-              <input
-                value={newPageSlug}
-                onChange={(e) => setNewPageSlug(e.target.value)}
-                placeholder="Slug baru (misal: promo)"
-                className="w-44 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs"
-              />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5">
+            {([
+              ['desktop', Monitor],
+              ['tablet', Tablet],
+              ['mobile', Smartphone],
+            ] as const).map(([vp, Icon]) => (
               <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+                key={vp}
+                type="button"
+                onClick={() => setViewport(vp)}
+                title={vp}
+                className={`rounded-md p-1.5 ${
+                  viewport === vp ? 'bg-white text-zinc-900 shadow-xs' : 'text-zinc-500 hover:text-zinc-900'
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" />
-                Tambah Page
+                <Icon className="h-4 w-4" />
               </button>
-            </form>
+            ))}
           </div>
+          <button
+            type="button"
+            onClick={() => savePage(false)}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" />
+            Simpan Halaman
+          </button>
+          <button
+            type="button"
+            onClick={() => savePage(true)}
+            disabled={saving}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+          >
+            <Globe className="h-4 w-4" />
+            Publish
+          </button>
+        </div>
+      </div>
 
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
-            <label className="text-xs font-semibold text-zinc-700">Nama Store:</label>
-            <input
-              value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
-              placeholder="Nama Store / Brand"
-              className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm"
-            />
-            <button
-              onClick={saveStoreName}
-              className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
-            >
-              Simpan Nama Store
-            </button>
-          </div>
+      {errorMsg && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{errorMsg}</div>}
+      {statusMsg && <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">{statusMsg}</div>}
 
-          <NavbarEditor />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {pages.map((p) => (
+            <div key={p.slug} className="inline-flex items-center">
+              <button
+                type="button"
+                onClick={() => switchPage(p.slug)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  slug === p.slug ? 'bg-zinc-900 text-white' : 'border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100'
+                }`}
+              >
+                {p.slug === 'home' ? '/ (Home)' : `/${p.slug}`}
+              </button>
+              {p.slug !== 'home' && (
+                <button
+                  type="button"
+                  onClick={() => deletePage(p.slug)}
+                  title={`Hapus /${p.slug}`}
+                  className="ml-0.5 rounded p-1 text-zinc-400 hover:text-red-600"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+        <form onSubmit={createNewPage} className="flex items-center gap-1.5">
+          <input
+            value={newPageSlug}
+            onChange={(e) => setNewPageSlug(e.target.value)}
+            placeholder="Slug baru (misal: promo)"
+            className="w-44 rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Tambah Page
+          </button>
+        </form>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+        <label className="text-xs font-semibold text-zinc-700">Nama Store:</label>
+        <input
+          value={storeName}
+          onChange={(e) => setStoreName(e.target.value)}
+          placeholder="Nama Store / Brand"
+          className="flex-1 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm"
+        />
+        <button
+          onClick={saveStoreName}
+          className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800"
+        >
+          Simpan Nama Store
+        </button>
+      </div>
+
+      <NavbarEditor theme={theme} />
 
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Left Pane: Component Palette */}
+        {/* Left Pane: Draggable Component Palette with Icons */}
         <div className="space-y-2 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 lg:col-span-3">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Komponen</p>
-          <div className="space-y-1.5">
-            {SECTION_TYPES.map((type) => (
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Komponen (Drag / Klik)</p>
+          <div className="grid grid-cols-1 gap-1.5">
+            {PALETTE_ITEMS.map(({ type, label, icon: Icon }) => (
               <button
                 key={type}
                 type="button"
+                draggable
+                onDragStart={() => {
+                  setDraggedType(type);
+                  setDraggedIndex(null);
+                }}
+                onDragEnd={() => setDraggedType(null)}
                 onClick={() => addSection(type)}
-                className="flex w-full items-center justify-between rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium hover:bg-zinc-100"
+                className="flex w-full cursor-grab items-center justify-between rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium hover:bg-zinc-100 active:cursor-grabbing"
               >
-                <span>{type}</span>
-                <Plus className="h-3.5 w-3.5 text-zinc-400" />
+                <span className="inline-flex items-center gap-2">
+                  <Icon className="h-3.5 w-3.5 text-zinc-600" />
+                  <span>{label}</span>
+                </span>
+                <GripVertical className="h-3.5 w-3.5 text-zinc-300" />
               </button>
             ))}
           </div>
@@ -431,15 +542,19 @@ return (
           </button>
         </div>
 
-        {/* Center Pane: Live Preview Canvas */}
-        <div className="rounded-xl border border-zinc-200 bg-zinc-100 p-4 lg:col-span-6">
+        {/* Center Pane: Drag & Drop Live Preview Canvas */}
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDropOnCanvas}
+          className="rounded-xl border border-zinc-200 bg-zinc-100 p-4 lg:col-span-6"
+        >
           <div
-            className={`mx-auto min-h-[380px] rounded-xl border border-zinc-200 p-6 shadow-xs transition-all space-y-4 ${canvasWidth}`}
+            className={`mx-auto min-h-[420px] rounded-xl border border-zinc-200 p-6 shadow-xs transition-all space-y-3 ${canvasWidth}`}
             style={{ backgroundColor: theme.surface_color, color: theme.text_color }}
           >
             {sections.length === 0 ? (
-              <div className="flex h-64 items-center justify-center text-center text-xs text-zinc-400">
-                Kanvas kosong. Klik komponen di panel kiri untuk menambahkan blok.
+              <div className="flex h-64 items-center justify-center rounded-lg border-2 border-dashed border-zinc-300 text-center text-xs text-zinc-400">
+                Seret (drag) atau klik komponen di panel kiri ke sini.
               </div>
             ) : (
               sections.map((s, idx) => {
@@ -447,36 +562,39 @@ return (
                 return (
                   <div
                     key={s.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      setDraggedIndex(idx);
+                      setDraggedType(null);
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleDropOnBlock(idx);
+                    }}
                     onClick={() => setSelectedId(s.id)}
-                    className={`group relative cursor-pointer rounded-lg p-2 transition-all ${
+                    className={`group relative cursor-grab rounded-lg p-2 transition-all active:cursor-grabbing ${
                       isSelected ? 'ring-2 ring-zinc-900 bg-zinc-50/40' : 'hover:ring-1 hover:ring-zinc-300'
                     }`}
                   >
                     <div className="mb-1 flex items-center justify-between text-[10px] text-zinc-400">
-                      <span className="font-semibold uppercase">{s.type}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold uppercase">
+                        <GripVertical className="h-3 w-3" />
+                        {s.type}
+                      </span>
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => moveSection(idx, -1)}
-                          className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600"
-                          title="Naik"
-                        >
+                        <button type="button" onClick={() => moveSection(idx, -1)} className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600" title="Naik">
                           <ArrowUp className="h-3 w-3" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => moveSection(idx, 1)}
-                          className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600"
-                          title="Turun"
-                        >
+                        <button type="button" onClick={() => moveSection(idx, 1)} className="rounded p-0.5 hover:bg-zinc-200 text-zinc-600" title="Turun">
                           <ArrowDown className="h-3 w-3" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => removeSection(s.id)}
-                          className="rounded p-0.5 hover:bg-red-100 text-red-500"
-                          title="Hapus"
-                        >
+                        <button type="button" onClick={() => removeSection(s.id)} className="rounded p-0.5 hover:bg-red-100 text-red-500" title="Hapus">
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
@@ -503,12 +621,7 @@ return (
                       <label className="mb-1 block font-medium text-zinc-700">Headline</label>
                       <input
                         value={selected.props?.headline || ''}
-                        onChange={(e) =>
-                          updateSelected((s) => ({
-                            ...s,
-                            props: { ...s.props, headline: e.target.value },
-                          }))
-                        }
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, headline: e.target.value } }))}
                         className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                       />
                     </div>
@@ -517,12 +630,7 @@ return (
                       <textarea
                         rows={2}
                         value={selected.props?.subheadline || ''}
-                        onChange={(e) =>
-                          updateSelected((s) => ({
-                            ...s,
-                            props: { ...s.props, subheadline: e.target.value },
-                          }))
-                        }
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, subheadline: e.target.value } }))}
                         className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                       />
                     </div>
@@ -533,12 +641,29 @@ return (
                         onChange={(e) =>
                           updateSelected((s) => ({
                             ...s,
-                            props: {
-                              ...s.props,
-                              cta: { ...s.props?.cta, label: e.target.value, href: s.props?.cta?.href || '/katalog' },
-                            },
+                            props: { ...s.props, cta: { ...s.props?.cta, label: e.target.value, href: s.props?.cta?.href || '/katalog' } },
                           }))
                         }
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </>
+                ) : selected.type === 'Image' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">URL Gambar</label>
+                      <input
+                        value={selected.props?.url || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, url: e.target.value } }))}
+                        placeholder="https://..."
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Alt Text</label>
+                      <input
+                        value={selected.props?.alt || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, alt: e.target.value } }))}
                         className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                       />
                     </div>
@@ -549,9 +674,7 @@ return (
                       <label className="mb-1 block font-medium text-zinc-700">Judul Grid</label>
                       <input
                         value={selected.props?.title || ''}
-                        onChange={(e) =>
-                          updateSelected((s) => ({ ...s, props: { ...s.props, title: e.target.value } }))
-                        }
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, title: e.target.value } }))}
                         className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                       />
                     </div>
@@ -559,9 +682,47 @@ return (
                       <label className="mb-1 block font-medium text-zinc-700">Kategori</label>
                       <input
                         value={selected.props?.category_slug || 'semua'}
-                        onChange={(e) =>
-                          updateSelected((s) => ({ ...s, props: { ...s.props, category_slug: e.target.value } }))
-                        }
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, category_slug: e.target.value } }))}
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </>
+                ) : selected.type === 'FAQ' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Pertanyaan</label>
+                      <input
+                        value={selected.props?.question || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, question: e.target.value } }))}
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Jawaban</label>
+                      <textarea
+                        rows={3}
+                        value={selected.props?.answer || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, answer: e.target.value } }))}
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </>
+                ) : selected.type === 'Testimonial' ? (
+                  <>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Kutipan</label>
+                      <textarea
+                        rows={2}
+                        value={selected.props?.quote || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, quote: e.target.value } }))}
+                        className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-medium text-zinc-700">Nama Pelanggan</label>
+                      <input
+                        value={selected.props?.author || ''}
+                        onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, author: e.target.value } }))}
                         className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                       />
                     </div>
@@ -572,12 +733,12 @@ return (
                     <textarea
                       rows={4}
                       value={selected.props?.content_text || ''}
-                      onChange={(e) =>
-                        updateSelected((s) => ({ ...s, props: { ...s.props, content_text: e.target.value } }))
-                      }
+                      onChange={(e) => updateSelected((s) => ({ ...s, props: { ...s.props, content_text: e.target.value } }))}
                       className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5"
                     />
                   </div>
+                ) : selected.type === 'Divider' ? (
+                  <p className="text-zinc-400">Garis pemisah horizontal tidak memiliki properti teks.</p>
                 ) : (
                   <div>
                     <label className="mb-1 block font-medium text-zinc-700">Teks</label>
@@ -617,6 +778,58 @@ return (
           </div>
         </div>
       </div>
+
+      {pendingSwitchSlug && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-zinc-900">Halaman Belum Di-publish</h3>
+            <p className="text-xs text-zinc-600">
+              {isDirty
+                ? 'Perubahan pada halaman ini belum disimpan & di-publish.'
+                : 'Halaman ini masih berstatus Draft.'}{' '}
+              Apakah ingin mem-publish halaman ini sekalian sebelum pindah ke{' '}
+              <strong>/{pendingSwitchSlug === 'home' ? '' : pendingSwitchSlug}</strong>?
+            </p>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingSwitchSlug(null)}
+                className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingSwitchSlug;
+                  setPendingSwitchSlug(null);
+                  setIsDirty(false);
+                  setErrorMsg('');
+                  setStatusMsg('');
+                  setSlug(target);
+                }}
+                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+              >
+                Nanti Saja
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = pendingSwitchSlug;
+                  const ok = await savePage(true);
+                  if (ok) {
+                    setPendingSwitchSlug(null);
+                    setSlug(target);
+                  }
+                }}
+                className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800"
+              >
+                Publish Sekalian
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-            );
+  );
 }
