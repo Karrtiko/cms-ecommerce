@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { renderCmsSection } from './ComponentRegistry';
 import { NavbarEditor } from './NavbarEditor';
-import type { PageSection, SectionType, StoreTheme } from './types';
+import type { NavbarPreset, PageSection, SectionType, StoreTheme } from './types';
 
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 
@@ -119,6 +119,11 @@ export function PageManager() {
   const [isDirty, setIsDirty] = useState(false);
   const [isPublished, setIsPublished] = useState(true);
   const [pendingSwitchSlug, setPendingSwitchSlug] = useState<string | null>(null);
+  const [pendingDeleteSlug, setPendingDeleteSlug] = useState<string | null>(null);
+  const [navbarPresets, setNavbarPresets] = useState<NavbarPreset[]>([
+    { id: 'default', name: 'Navbar Utama', config: { showAnnouncement: false, announcementText: '', links: [] } },
+  ]);
+  const [navbarId, setNavbarId] = useState('default');
   const [statusMsg, setStatusMsg] = useState('');
 
   useEffect(() => {
@@ -177,6 +182,7 @@ export function PageManager() {
             setSelectedId(parsed[0].id);
           }
           setIsPublished(res.data.is_published ?? true);
+          setNavbarId(res.data.navbar_id || 'default');
         }
         setIsDirty(false);
       })
@@ -341,6 +347,7 @@ export function PageManager() {
           body: JSON.stringify({
             title: cleanSlug === 'home' ? 'Beranda' : cleanSlug,
             sections_json: JSON.stringify(sections),
+            navbar_id: navbarId,
             is_published: publish,
           }),
         }),
@@ -459,7 +466,7 @@ export function PageManager() {
               {p.slug !== 'home' && (
                 <button
                   type="button"
-                  onClick={() => deletePage(p.slug)}
+                  onClick={() => setPendingDeleteSlug(p.slug)}
                   title={`Hapus /${p.slug}`}
                   className="ml-0.5 rounded p-1 text-zinc-400 hover:text-red-600"
                 >
@@ -486,7 +493,7 @@ export function PageManager() {
         </form>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
         <label className="text-xs font-semibold text-zinc-700">Nama Store:</label>
         <input
           value={storeName}
@@ -500,9 +507,26 @@ export function PageManager() {
         >
           Simpan Nama Store
         </button>
+        <div className="flex items-center gap-2 border-l border-zinc-200 pl-3">
+          <label className="text-xs font-semibold text-zinc-700">Navbar Halaman Ini:</label>
+          <select
+            value={navbarId}
+            onChange={(e) => {
+              setNavbarId(e.target.value);
+              setIsDirty(true);
+            }}
+            className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium"
+          >
+            {navbarPresets.map((np) => (
+              <option key={np.id} value={np.id}>
+                {np.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <NavbarEditor theme={theme} />
+      <NavbarEditor theme={theme} onPresetsChange={setNavbarPresets} />
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Left Pane: Draggable Component Palette with Icons */}
@@ -778,6 +802,38 @@ export function PageManager() {
           </div>
         </div>
       </div>
+
+      {pendingDeleteSlug && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-zinc-900">Hapus Halaman?</h3>
+            <p className="text-xs text-zinc-600">
+              Apakah kamu yakin ingin menghapus halaman <strong>/{pendingDeleteSlug}</strong>? Tindakan ini tidak
+              dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteSlug(null)}
+                className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const target = pendingDeleteSlug;
+                  setPendingDeleteSlug(null);
+                  await deletePage(target);
+                }}
+                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Ya, Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {pendingSwitchSlug && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

@@ -55,3 +55,39 @@ export interface NavbarData {
   brandLogoUrl?: string;
   links: NavbarLink[];
 }
+
+export interface NavbarPreset {
+  id: string;
+  name: string;
+  config: NavbarData;
+}
+
+export const DEFAULT_NAVBAR_DATA: NavbarData = {
+  showAnnouncement: false,
+  announcementText: 'Gratis Ongkir Min. Belanja Rp 150.000',
+  brandDisplay: 'text',
+  brandIcon: 'store',
+  brandLogoUrl: '',
+  links: [
+    { id: '1', label: 'Beranda', href: '/' },
+    { id: '2', label: 'Katalog', href: '/katalog' },
+  ],
+};
+
+export function parseNavbarPresets(raw?: string): NavbarPreset[] {
+  if (!raw || raw === '{}') {
+    return [{ id: 'default', name: 'Navbar Utama', config: DEFAULT_NAVBAR_DATA }];
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed?.presets) && parsed.presets.length > 0) {
+      return parsed.presets;
+    }
+    if (Array.isArray(parsed?.links)) {
+      return [{ id: 'default', name: 'Navbar Utama', config: parsed }];
+    }
+  } catch {
+    // ignore invalid json
+  }
+  return [{ id: 'default', name: 'Navbar Utama', config: DEFAULT_NAVBAR_DATA }];
+}

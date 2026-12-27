@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { NavbarBrand } from '../components/cms/NavbarBrand';
 import { renderCmsSection } from '../components/cms/ComponentRegistry';
-import type { NavbarData, PageSection, StoreTheme } from '../components/cms/types';
+import {
+  DEFAULT_NAVBAR_DATA,
+  parseNavbarPresets,
+  type NavbarData,
+  type NavbarPreset,
+  type PageSection,
+  type StoreTheme,
+} from '../components/cms/types';
 
 interface User {
   id: number;
@@ -23,14 +30,10 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
   const [notFound, setNotFound] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [storeName, setStoreName] = useState('Brand Store');
-  const [navbar, setNavbar] = useState<NavbarData>({
-    showAnnouncement: false,
-    announcementText: '',
-    links: [
-      { id: '1', label: 'Beranda', href: '/' },
-      { id: '2', label: 'Katalog', href: '/katalog' },
-    ],
-  });
+  const [navbarPresets, setNavbarPresets] = useState<NavbarPreset[]>([
+    { id: 'default', name: 'Navbar Utama', config: DEFAULT_NAVBAR_DATA },
+  ]);
+  const [pageNavbarId, setPageNavbarId] = useState('default');
 
   useEffect(() => {
     fetch('/api/v1/public/globals')
@@ -60,13 +63,8 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
         if (res?.data?.theme) {
           setTheme(res.data.theme);
         }
-        const navRaw = res?.data?.navbar?.config_json;
-        if (navRaw && navRaw !== '{}') {
-          const parsedNav = JSON.parse(navRaw);
-          if (parsedNav && Array.isArray(parsedNav.links)) {
-            setNavbar(parsedNav);
-          }
-        }
+        const loaded = parseNavbarPresets(res?.data?.navbar?.config_json);
+        setNavbarPresets(loaded);
       })
       .catch(() => {});
 
@@ -82,6 +80,7 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
         if (res?.success && res?.data?.sections_json) {
           const parsed = JSON.parse(res.data.sections_json);
           if (Array.isArray(parsed)) setSections(parsed);
+          if (res.data.navbar_id) setPageNavbarId(res.data.navbar_id);
         }
       })
       .catch(() => {});
@@ -98,6 +97,9 @@ export default function Storefront({ slug = 'home' }: { slug?: string }) {
     }
     setUser(null);
   };
+
+  const navbar: NavbarData =
+    (navbarPresets.find((p) => p.id === pageNavbarId) || navbarPresets[0])?.config || DEFAULT_NAVBAR_DATA;
 
   return (
     <div

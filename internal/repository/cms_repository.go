@@ -30,6 +30,7 @@ type Page struct {
 	Title        string `json:"title"`
 	Slug         string `json:"slug"`
 	SectionsJSON string `json:"sections_json"`
+	NavbarID     string `json:"navbar_id"`
 	IsPublished  bool   `json:"is_published"`
 }
 
@@ -122,7 +123,7 @@ func (r *LaravelCMSRepository) SaveNavbar(ctx context.Context, configJSON string
 
 func (r *LaravelCMSRepository) GetPageBySlug(ctx context.Context, slug string) (*Page, error) {
 	p, err := db.SelectOne[Page](ctx,
-		`SELECT id, title, slug, sections_json, is_published FROM pages WHERE slug = ? LIMIT 1`,
+		`SELECT id, title, slug, sections_json, COALESCE(navbar_id, 'default') as navbar_id, is_published FROM pages WHERE slug = ? LIMIT 1`,
 		slug,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -136,7 +137,7 @@ func (r *LaravelCMSRepository) GetPageBySlug(ctx context.Context, slug string) (
 
 func (r *LaravelCMSRepository) ListPages(ctx context.Context) ([]Page, error) {
 	return db.Select[Page](ctx,
-		`SELECT id, title, slug, sections_json, is_published FROM pages ORDER BY id ASC`,
+		`SELECT id, title, slug, sections_json, COALESCE(navbar_id, 'default') as navbar_id, is_published FROM pages ORDER BY id ASC`,
 	)
 }
 
@@ -146,15 +147,19 @@ func (r *LaravelCMSRepository) DeletePage(ctx context.Context, slug string) erro
 }
 
 func (r *LaravelCMSRepository) UpsertPage(ctx context.Context, p *Page) error {
+	if p.NavbarID == "" {
+		p.NavbarID = "default"
+	}
 	_, err := db.Exec(ctx,
-		`INSERT INTO pages (title, slug, sections_json, is_published, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		`INSERT INTO pages (title, slug, sections_json, navbar_id, is_published, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 		 ON CONFLICT(slug) DO UPDATE SET
 		 title = excluded.title,
 		 sections_json = excluded.sections_json,
+		 navbar_id = excluded.navbar_id,
 		 is_published = excluded.is_published,
 		 updated_at = CURRENT_TIMESTAMP`,
-		p.Title, p.Slug, p.SectionsJSON, p.IsPublished,
+		p.Title, p.Slug, p.SectionsJSON, p.NavbarID, p.IsPublished,
 	)
 	return err
 }
