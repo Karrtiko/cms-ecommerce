@@ -1,38 +1,37 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Platform E-Commerce & Visual CMS Studio
 
-## About Laravel
+> **Status Proyek:** 🚧 **Masih dalam Proses Pengembangan (In Development)**
 
-Laravel for Go is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+Platform E-Commerce modular (*multi-niche*) yang dilengkapi **Visual Page Builder CMS**, **Multi-Navbar Manager**, **Katalog & Checkout WhatsApp**, serta **Dashboard Admin & Pelanggan** berbasis Role-Based Access Control (RBAC).
 
-- [Simple, fast routing engine](https://laravel.com/go/docs/routing).
-- Expressive [request validation](https://laravel.com/go/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/go/docs/session) and [cache](https://laravel.com/go/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/go/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/go/docs/migrations).
-- [Robust background job processing](https://laravel.com/go/docs/queues).
-- [Concurrent task management](https://laravel.com/go/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/go/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/go/docs/broadcasting).
-- Modern full-stack frontend integration with [Inertia](https://laravel.com/go/docs/inertia).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Tech Stack
 
-## Learning Laravel
+- **Backend:** [Laravel Go](https://laravel.com/go) (`go.laravel.com`)
+- **Database:** SQLite
+- **Frontend:** Inertia.js + React + TypeScript + Tailwind CSS v4 + Lucide Icons
 
-Laravel for Go has extensive and thorough [documentation](https://laravel.com/go/docs), making it a breeze to get started with the framework. If you're new to Laravel for Go, start with the [installation guide](https://laravel.com/go/docs/installation).
+---
 
-## Contributing
+## Fitur Utama
 
-We welcome bug reports and feature ideas as [issues](https://github.com/laravel/go/issues). This repository doesn't accept pull requests from outside contributors. Instead, once the Laravel team approves an issue, an agent makes the change and opens the pull request. To learn what makes a good issue and what happens after you open one, check out the [contribution guide](CONTRIBUTING.md).
+### 1. Visual CMS Page Builder (`/dashboard/pages`)
+- **3-Pane Visual Editor** dengan *Drag & Drop* komponen ke kanvas dan *Viewport Switcher* (**Desktop / Tablet / Mobile**).
+- **12 Komponen Siap Pakai:** `Hero Banner`, `Heading`, `Paragraph`, `Button (CTA)`, `Image`, `Badge`, `Divider`, `Promo Box`, `Product Grid`, `FAQ`, `Testimonial`, dan `Rich Text`.
+- **Multi-Page & Draft/Publish:** Tambah, edit, dan hapus halaman dinamis (`/{slug}`) dengan alur **Simpan (Draft)** dan **Publish** terpisah serta peringatan sebelum berpindah/menghapus halaman.
+- **Proteksi Reserved Slugs:** Validasi di backend dan frontend agar CMS tidak menimpa route sistem (`/dashboard`, `/admin`, `/api`, `/account`).
+- **Storefront Theme & Brand Identity:** Ubah nama store serta warna tema (*Primary* & *Accent*) langsung dari dashboard.
 
-## Code of Conduct
+### 2. Multi-Navbar & Announcement Manager
+- Buat dan kelola beberapa preset navbar berbeda, lalu pilih preset navbar per halaman.
+- Kustomisasi warna navbar, *Announcement Bar*, urutan *Menu Links*, serta pilihan tampilan brand (**Nama Brand**, **Icon**, atau **Upload Image Logo**).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 3. E-Commerce & WhatsApp Checkout (`/katalog`)
+- Katalog produk dengan filter kategori, pencarian, dan keranjang belanja.
+- Checkout menghasilkan kode order unik, memotong stok dalam *database transaction*, dan menyusun format pesan otomatis ke `wa.me`.
 
-## Security Vulnerabilities
-
-Please review [our security policy](https://github.com/laravel/go/security/policy) on how to report security vulnerabilities.
-
-## License
-
-Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 4. Autentikasi & Dashboard Berbasis Role (`/account` & `/dashboard`)
+- Halaman autentikasi terpadu (`/account`) untuk **Login** dan **Register** (dengan cookie `HttpOnly` terenkripsi).
+- **Dashboard Admin (`/dashboard/*`):** Kelola **Halaman web**, **Produk**, **Pesanan**, **User**, dan **Pelanggan**.
+- **Dashboard Customer (`/dashboard/*`):** **Ringkasan**, **Pesanan Saya**, **Keranjang**, **Wishlist**, **Alamat Pengiriman** (CRUD + label custom), dan **Pengaturan Akun**.
