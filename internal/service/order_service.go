@@ -162,7 +162,7 @@ func (s *OrderService) UpdateStatus(ctx context.Context, id int64, status string
 
 func formatWhatsAppMessage(o *repository.Order, items []OrderItemSnapshot) string {
 	var b strings.Builder
-	b.WriteString("Halo Admin Noora Hijab, saya ingin mengonfirmasi pesanan baru:\n\n")
+	b.WriteString("Halo Admin, saya ingin mengonfirmasi pesanan baru:\n\n")
 	fmt.Fprintf(&b, "Kode Pesanan: %s\n", o.OrderCode)
 	fmt.Fprintf(&b, "Nama: %s\n", o.CustomerName)
 	fmt.Fprintf(&b, "No. HP: %s\n", o.CustomerPhone)

@@ -3,10 +3,9 @@ package seeders
 import (
 	"context"
 
+	"golang.org/x/crypto/bcrypt"
 	laravel "go.laravel.com"
-
-	"app/database/factories"
-	"app/models"
+	"go.laravel.com/db"
 )
 
 var All = []laravel.Seeder{
@@ -14,12 +13,16 @@ var All = []laravel.Seeder{
 }
 
 func database(ctx context.Context) error {
-	// _, err := factories.User.CreateMany(ctx, 10)
+	hash, err := bcrypt.GenerateFromPassword([]byte("password123"), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
 
-	_, err := factories.User.Create(ctx, func(user *models.User) {
-		user.Name = "Test User"
-		user.Email = "test@example.com"
-	})
-
+	_, err = db.Exec(ctx,
+		`INSERT INTO users (name, email, password, role, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+		 ON CONFLICT(email) DO UPDATE SET role = 'admin', password = excluded.password`,
+		"Admin", "admin@example.com", string(hash), "admin",
+	)
 	return err
 }

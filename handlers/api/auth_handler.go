@@ -79,7 +79,7 @@ func (h *AuthHandler) Login(req *web.Request) *web.Response {
 func (h *AuthHandler) Logout(req *web.Request) *web.Response {
 	token := extractBearerToken(req)
 	if token != "" {
-		h.auth.Logout(token)
+		h.auth.Logout(req.Context(), token)
 	}
 	return response.OK("Logged out", nil)
 }

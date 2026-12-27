@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"go.laravel.com/db"
 	"go.laravel.com/web"
 
 	"app/internal/response"
@@ -25,6 +26,25 @@ type MediaHandler struct{}
 
 func NewMediaHandler() *MediaHandler {
 	return &MediaHandler{}
+}
+
+type MediaAsset struct {
+	ID          int64   `json:"id"`
+	Filename    string  `json:"filename"`
+	StoragePath string  `json:"storage_path"`
+	MimeType    string  `json:"mime_type"`
+	SizeBytes   int64   `json:"size_bytes"`
+	AltText     *string `json:"alt_text"`
+}
+
+func (h *MediaHandler) List(req *web.Request) *web.Response {
+	items, err := db.Select[MediaAsset](req.Context(),
+		`SELECT id, filename, storage_path, mime_type, size_bytes, alt_text FROM media_assets ORDER BY id DESC`,
+	)
+	if err != nil {
+		return response.Error(http.StatusInternalServerError, "Failed to list media", err.Error())
+	}
+	return response.OK("Media listed", items)
 }
 
 func (h *MediaHandler) Upload(req *web.Request) *web.Response {
@@ -74,7 +94,14 @@ func (h *MediaHandler) Upload(req *web.Request) *web.Response {
 		return response.Error(http.StatusInternalServerError, "Failed to write file", err.Error())
 	}
 
+	storagePath := "/uploads/" + filename
+	_, _ = db.Exec(req.Context(),
+		`INSERT INTO media_assets (filename, storage_path, mime_type, size_bytes, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		filename, storagePath, mimeType, header.Size,
+	)
+
 	return response.Created("Image uploaded", map[string]string{
-		"url": "/uploads/" + filename,
+		"url": storagePath,
 	})
 }

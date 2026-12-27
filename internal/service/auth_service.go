@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"sync"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -19,16 +18,11 @@ var (
 )
 
 type AuthService struct {
-	users    repository.UserRepository
-	mu       sync.RWMutex
-	sessions map[string]int64
+	users repository.UserRepository
 }
 
 func NewAuthService(users repository.UserRepository) *AuthService {
-	return &AuthService{
-		users:    users,
-		sessions: make(map[string]int64),
-	}
+	return &AuthService{users: users}
 }
 
 func (s *AuthService) Register(ctx context.Context, name, email, password string) (*repository.User, string, error) {
@@ -51,7 +45,7 @@ func (s *AuthService) Register(ctx context.Context, name, email, password string
 		return nil, "", err
 	}
 
-	token, err := s.createSession(user.ID)
+	token, err := s.createSession(ctx, user.ID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -67,37 +61,33 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (*repos
 		return nil, "", ErrInvalidCreds
 	}
 
-	token, err := s.createSession(user.ID)
+	token, err := s.createSession(ctx, user.ID)
 	if err != nil {
 		return nil, "", err
 	}
 	return user, token, nil
 }
 
-func (s *AuthService) Logout(token string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.sessions, token)
+func (s *AuthService) Logout(ctx context.Context, token string) {
+	_ = s.users.DeleteToken(ctx, token)
 }
 
 func (s *AuthService) CurrentUser(ctx context.Context, token string) (*repository.User, error) {
-	s.mu.RLock()
-	userID, ok := s.sessions[token]
-	s.mu.RUnlock()
-	if !ok {
+	userID, err := s.users.FindUserIDByToken(ctx, token)
+	if err != nil {
 		return nil, ErrUnauthorized
 	}
 	return s.users.FindByID(ctx, userID)
 }
 
-func (s *AuthService) createSession(userID int64) (string, error) {
+func (s *AuthService) createSession(ctx context.Context, userID int64) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	token := hex.EncodeToString(b)
-	s.mu.Lock()
-	s.sessions[token] = userID
-	s.mu.Unlock()
+	if err := s.users.SaveToken(ctx, userID, token); err != nil {
+		return "", err
+	}
 	return token, nil
 }
