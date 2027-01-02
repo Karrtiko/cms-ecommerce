@@ -8,7 +8,7 @@ Platform E-Commerce modular (*multi-niche*) yang dilengkapi **Visual Page Builde
 
 ## Tech Stack
 
-- **Backend:** [Laravel Go](https://laravel.com/go) (`go.laravel.com`)
+- **Backend:** [Laravel Go](https://laravel.com/go) (`laravel.com/go`)
 - **Database:** SQLite
 - **Frontend:** Inertia.js + React + TypeScript + Tailwind CSS v4 + Lucide Icons
 
