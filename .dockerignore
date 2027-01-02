@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+public/build
+public/hot
+storage/*.sqlite
+storage/*.sqlite-*
+storage/framework/air*
+docs

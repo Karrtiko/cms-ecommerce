@@ -3,9 +3,9 @@ package seeders
 import (
 	"context"
 
-	"golang.org/x/crypto/bcrypt"
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
+	"golang.org/x/crypto/bcrypt"
 )
 
 var All = []laravel.Seeder{
